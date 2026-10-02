@@ -1,0 +1,64 @@
+project:
+  name: sample-ai-platform
+  description: Enterprise Python AI/ML/LLM application
+  visibility: private
+  python_version: "3.12"
+  package_manager: pip
+  cost_center: REPLACE_ME
+  data_classification: internal
+
+github:
+  owner: REPLACE_WITH_GITHUB_ORG
+  repository: sample-ai-platform
+  default_branch: main
+  create_initial_files: true
+  ruleset:
+    required_approvals: 1
+    require_code_owner_review: true
+    require_conversation_resolution: true
+    block_force_pushes: true
+    block_deletions: true
+    required_checks:
+      - ci / quality
+  environments:
+    - name: dev
+      required_reviewers: []
+      deployment_branches: ["develop", "main"]
+    - name: qa
+      required_reviewers: []
+      deployment_branches: ["main"]
+    - name: staging
+      required_reviewers: ["REPLACE_WITH_TEAM_OR_REVIEWER"]
+      deployment_branches: ["main", "release/*"]
+    - name: production
+      required_reviewers: ["REPLACE_WITH_PRODUCTION_APPROVER"]
+      deployment_branches: ["main"]
+
+azure:
+  tenant_id: REPLACE_WITH_TENANT_ID
+  subscription_id: REPLACE_WITH_SUBSCRIPTION_ID
+  location: westus2
+  resource_prefix: ai-platform
+  environments:
+    dev:
+      resource_group: rg-ai-platform-dev
+      azure_client_id: REPLACE_WITH_DEV_CLIENT_ID
+    qa:
+      resource_group: rg-ai-platform-qa
+      azure_client_id: REPLACE_WITH_QA_CLIENT_ID
+    staging:
+      resource_group: rg-ai-platform-staging
+      azure_client_id: REPLACE_WITH_STAGING_CLIENT_ID
+    production:
+      resource_group: rg-ai-platform-prod
+      azure_client_id: REPLACE_WITH_PROD_CLIENT_ID
+
+deployment:
+  target: manual # Choose: container-apps | aks | app-service | azure-ml | manual
+  container_registry: REPLACE_WITH_ACR_NAME
+  image_name: sample-ai-platform
+  promote_same_digest: true
+
+approvals:
+  production_required: true
+  destructive_changes_required: true

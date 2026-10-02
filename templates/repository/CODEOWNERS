@@ -1,0 +1,4 @@
+# Replace placeholders with real GitHub team slugs before enabling mandatory code-owner review.
+* @ORG/engineering
+/.github/ @ORG/platform-engineering
+/infra/ @ORG/cloud-platform
