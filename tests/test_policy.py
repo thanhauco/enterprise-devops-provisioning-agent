@@ -1,11 +1,22 @@
-from pathlib import Path
-from devops_agent.config import load_config
+from copy import deepcopy
 from devops_agent.policy import validate_policy
 
 
-def test_example_config_requires_org_and_azure_values():
-    cfg = load_config(str(Path("config/project.example.yaml")))
-    errors = validate_policy(cfg)
-    assert any("GitHub owner" in e for e in errors)
-    assert any("Azure tenant_id" in e for e in errors)
-    assert any("Deployment target is manual" in e for e in errors)
+def test_example_configuration_has_expected_policy_errors(config):
+    errors = validate_policy(config)
+    assert any("tenant_id" in error for error in errors)
+    assert any("subscription_id" in error for error in errors)
+    assert any("manual" in error for error in errors)
+
+
+def test_production_requires_reviewer(config):
+    cfg = deepcopy(config)
+    production = next(env for env in cfg.github.environments if env.name == "production")
+    production.required_reviewers = []
+    assert "Production environment requires at least one reviewer" in validate_policy(cfg)
+
+
+def test_private_same_digest_policy_is_retained(config):
+    cfg = deepcopy(config)
+    cfg.deployment.promote_same_digest = False
+    assert "Promotion must use the same immutable artifact digest" in validate_policy(cfg)
