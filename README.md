@@ -131,3 +131,17 @@ The included CI workflow runs Ruff, mypy, pytest, coverage, pip-audit, and CodeQ
 - [ ] Configure retention, audit export, alerting, and break-glass process
 - [ ] Review GitHub plan feature availability for private environment protection
 - [ ] Run threat modeling and security review before production use
+
+
+## Operational status
+
+This is a starter implementation, not a production-ready provisioning service. The only
+external mutation currently implemented is GitHub organization repository creation. Rulesets,
+environment protection, Azure Entra federation/RBAC, Terraform apply, and deployment require
+additional adapters. `apply` checks a plan fingerprint and requires both `--confirm` and
+`PROVISIONING_ALLOW_MUTATIONS=true`. See [the operations runbook](docs/OPERATIONS.md).
+
+## Reconstructed commit history
+
+The October 2026 Git timestamps in this archive are simulated to represent a requested
+20-step development sequence. They do not establish that the work occurred on those dates.
