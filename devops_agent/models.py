@@ -41,7 +41,7 @@ class GitHubConfig(BaseModel):
     @field_validator("owner")
     @classmethod
     def valid_owner(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", value):
+        if not value.startswith("REPLACE_") and not re.fullmatch(r"[A-Za-z0-9-]{1,39}", value):
             raise ValueError("GitHub owner must be a valid user or organization login")
         return value
 

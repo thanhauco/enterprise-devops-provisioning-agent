@@ -24,6 +24,10 @@ def test_apply_requires_mutation_flag(config, tmp_path, monkeypatch):
 
 
 def test_apply_rejects_stale_plan(config, tmp_path, monkeypatch):
+    config.github.owner = "example-org"
+    config.azure.tenant_id = "tenant-id"
+    config.azure.subscription_id = "subscription-id"
+    config.deployment.target = "container-apps"
     monkeypatch.setenv("PROVISIONING_ALLOW_MUTATIONS", "true")
     path = tmp_path / "plan.json"
     plan = build_plan(config)
