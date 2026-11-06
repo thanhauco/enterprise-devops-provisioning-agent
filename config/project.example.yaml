@@ -19,7 +19,7 @@ github:
     block_force_pushes: true
     block_deletions: true
     required_checks:
-      - ci / quality
+      - quality
   environments:
     - name: dev
       required_reviewers: []
@@ -30,9 +30,11 @@ github:
     - name: staging
       required_reviewers: ["REPLACE_WITH_TEAM_OR_REVIEWER"]
       deployment_branches: ["main", "release/*"]
+      prevent_self_review: true
     - name: production
       required_reviewers: ["REPLACE_WITH_PRODUCTION_APPROVER"]
       deployment_branches: ["main"]
+      prevent_self_review: true
 
 azure:
   tenant_id: REPLACE_WITH_TENANT_ID
@@ -43,22 +45,53 @@ azure:
     dev:
       resource_group: rg-ai-platform-dev
       azure_client_id: REPLACE_WITH_DEV_CLIENT_ID
+      azure_app_object_id: REPLACE_WITH_DEV_APP_OBJECT_ID
+      principal_object_id: REPLACE_WITH_DEV_SERVICE_PRINCIPAL_OBJECT_ID
+      terraform_client_id: REPLACE_WITH_DEV_TERRAFORM_CLIENT_ID
+      terraform_app_object_id: REPLACE_WITH_DEV_TERRAFORM_APP_OBJECT_ID
+      terraform_principal_object_id: REPLACE_WITH_DEV_TERRAFORM_SERVICE_PRINCIPAL_OBJECT_ID
+      runtime_name: ca-ai-platform-dev
     qa:
       resource_group: rg-ai-platform-qa
       azure_client_id: REPLACE_WITH_QA_CLIENT_ID
+      azure_app_object_id: REPLACE_WITH_QA_APP_OBJECT_ID
+      principal_object_id: REPLACE_WITH_QA_SERVICE_PRINCIPAL_OBJECT_ID
+      terraform_client_id: REPLACE_WITH_QA_TERRAFORM_CLIENT_ID
+      terraform_app_object_id: REPLACE_WITH_QA_TERRAFORM_APP_OBJECT_ID
+      terraform_principal_object_id: REPLACE_WITH_QA_TERRAFORM_SERVICE_PRINCIPAL_OBJECT_ID
+      runtime_name: ca-ai-platform-qa
     staging:
       resource_group: rg-ai-platform-staging
       azure_client_id: REPLACE_WITH_STAGING_CLIENT_ID
+      azure_app_object_id: REPLACE_WITH_STAGING_APP_OBJECT_ID
+      principal_object_id: REPLACE_WITH_STAGING_SERVICE_PRINCIPAL_OBJECT_ID
+      terraform_client_id: REPLACE_WITH_STAGING_TERRAFORM_CLIENT_ID
+      terraform_app_object_id: REPLACE_WITH_STAGING_TERRAFORM_APP_OBJECT_ID
+      terraform_principal_object_id: REPLACE_WITH_STAGING_TERRAFORM_SERVICE_PRINCIPAL_OBJECT_ID
+      runtime_name: ca-ai-platform-staging
     production:
       resource_group: rg-ai-platform-prod
       azure_client_id: REPLACE_WITH_PROD_CLIENT_ID
+      azure_app_object_id: REPLACE_WITH_PROD_APP_OBJECT_ID
+      principal_object_id: REPLACE_WITH_PROD_SERVICE_PRINCIPAL_OBJECT_ID
+      terraform_client_id: REPLACE_WITH_PROD_TERRAFORM_CLIENT_ID
+      terraform_app_object_id: REPLACE_WITH_PROD_TERRAFORM_APP_OBJECT_ID
+      terraform_principal_object_id: REPLACE_WITH_PROD_TERRAFORM_SERVICE_PRINCIPAL_OBJECT_ID
+      runtime_name: ca-ai-platform-prod
 
 deployment:
-  target: manual # Choose: container-apps | aks | app-service | azure-ml | manual
-  container_registry: REPLACE_WITH_ACR_NAME
+  target: container-apps # Choose: container-apps | aks | app-service | azure-ml
+  container_registry: REPLACE_WITH_ACR_LOGIN_SERVER # e.g. myregistry.azurecr.io
   image_name: sample-ai-platform
+  container_app_name: ca-ai-platform
   promote_same_digest: true
 
 approvals:
   production_required: true
   destructive_changes_required: true
+
+llm:
+  enabled: false
+  provider: azure-openai
+  deployment: REPLACE_WITH_AZURE_OPENAI_DEPLOYMENT
+  api_version: "2024-10-21"

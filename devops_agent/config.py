@@ -1,7 +1,10 @@
 from pathlib import Path
 
 import yaml
+from dotenv import load_dotenv
 from pydantic import ValidationError
+
+load_dotenv(override=False)
 
 from .models import ProvisioningConfig
 

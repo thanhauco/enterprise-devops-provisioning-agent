@@ -1,6 +1,6 @@
 from typing import Literal
 import re
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 EnvironmentName = Literal["dev", "qa", "staging", "production"]
 
@@ -12,7 +12,7 @@ class Project(BaseModel):
     python_version: str = "3.12"
     package_manager: Literal["pip", "poetry", "uv"] = "pip"
     cost_center: str = Field(min_length=1, max_length=64)
-    data_classification: str = "internal"
+    data_classification: Literal["public", "internal", "confidential", "restricted"] = "internal"
 
 
 class Ruleset(BaseModel):
@@ -21,13 +21,14 @@ class Ruleset(BaseModel):
     require_conversation_resolution: bool = True
     block_force_pushes: bool = True
     block_deletions: bool = True
-    required_checks: list[str] = Field(default_factory=lambda: ["ci / quality"])
+    required_checks: list[str] = Field(default_factory=lambda: ["quality"])
 
 
 class GitHubEnvironment(BaseModel):
     name: EnvironmentName
     required_reviewers: list[str] = Field(default_factory=list)
     deployment_branches: list[str] = Field(default_factory=lambda: ["main"])
+    prevent_self_review: bool = False
 
 
 class GitHubConfig(BaseModel):
@@ -54,23 +55,49 @@ class GitHubConfig(BaseModel):
 
 
 class AzureEnvironment(BaseModel):
-    resource_group: str
-    azure_client_id: str
+    resource_group: str = Field(min_length=2, max_length=90)
+    azure_client_id: str = Field(min_length=1)
+    azure_app_object_id: str | None = None
+    principal_object_id: str | None = None
+    terraform_client_id: str = Field(min_length=1)
+    terraform_app_object_id: str | None = None
+    terraform_principal_object_id: str | None = None
+    runtime_name: str | None = None
+    aks_cluster: str | None = None
+    aks_namespace: str = "default"
+    aks_deployment: str | None = None
+    aks_container: str | None = None
 
 
 class AzureConfig(BaseModel):
-    tenant_id: str
-    subscription_id: str
-    location: str
+    tenant_id: str = Field(min_length=1)
+    subscription_id: str = Field(min_length=1)
+    location: str = Field(min_length=2, max_length=64)
     resource_prefix: str = Field(min_length=3, max_length=15)
+    github_oidc_issuer: str = "https://token.actions.githubusercontent.com"
     environments: dict[EnvironmentName, AzureEnvironment]
 
 
 class DeploymentConfig(BaseModel):
     target: Literal["container-apps", "aks", "app-service", "azure-ml", "manual"] = "manual"
-    container_registry: str
+    container_registry: str = Field(min_length=1, max_length=253)
     image_name: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,127}$")
     promote_same_digest: bool = True
+    container_app_name: str | None = None
+    app_service_name: str | None = None
+    aks_cluster: str | None = None
+    aks_namespace: str = "default"
+    aks_deployment: str | None = None
+    aks_container: str | None = None
+    azure_ml_endpoint: str | None = None
+    azure_ml_deployment: str | None = None
+
+
+class LLMConfig(BaseModel):
+    enabled: bool = False
+    provider: Literal["azure-openai"] = "azure-openai"
+    deployment: str | None = None
+    api_version: str = "2024-10-21"
 
 
 class ApprovalConfig(BaseModel):
@@ -84,4 +111,5 @@ class ProvisioningConfig(BaseModel):
     azure: AzureConfig
     deployment: DeploymentConfig
     approvals: ApprovalConfig
+    llm: LLMConfig = LLMConfig()
 
