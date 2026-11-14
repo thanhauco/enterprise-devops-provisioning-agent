@@ -1,0 +1,62 @@
+name: rollback
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        required: true
+        type: choice
+        options: [dev, qa, staging, production]
+      previous_image_digest:
+        description: Previously approved immutable sha256 digest
+        required: true
+        type: string
+permissions:
+  contents: read
+  attestations: read
+  packages: read
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate immutable digest
+        env:
+          IMAGE_DIGEST: ${{ inputs.previous_image_digest }}
+        run: |
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Expected sha256 digest"; exit 1; }
+      - name: Verify signed build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.IMAGE_NAME }}@${{ inputs.previous_image_digest }}
+        run: gh attestation verify "oci://$IMAGE" --owner "$GITHUB_REPOSITORY_OWNER"
+      - name: Azure login using OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Redeploy prior digest
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          IMAGE_DIGEST: ${{ inputs.previous_image_digest }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_TARGET: ${{ vars.DEPLOYMENT_TARGET }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          APP_SERVICE_NAME: ${{ vars.APP_SERVICE_NAME }}
+          AKS_CLUSTER: ${{ vars.AKS_CLUSTER }}
+          AKS_NAMESPACE: ${{ vars.AKS_NAMESPACE }}
+          AKS_DEPLOYMENT: ${{ vars.AKS_DEPLOYMENT }}
+          AKS_CONTAINER: ${{ vars.AKS_CONTAINER }}
+          AZURE_ML_ENDPOINT: ${{ vars.AZURE_ML_ENDPOINT }}
+          AZURE_ML_DEPLOYMENT: ${{ vars.AZURE_ML_DEPLOYMENT }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL }}
+        run: ./infra/deploy.sh "$TARGET_ENVIRONMENT" "$ACR_LOGIN_SERVER/$IMAGE_NAME@$IMAGE_DIGEST"

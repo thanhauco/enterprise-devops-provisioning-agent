@@ -1,0 +1,18 @@
+resource_group_name     = "rg-ai-platform-dev"
+acr_name                = "replacewithgloballyuniqueacr"
+create_acr              = true # Set false in QA/STAGING/PRODUCTION and provide central registry RG.
+acr_resource_group_name = "rg-ai-platform-dev"
+environment             = "dev"
+container_app_name      = "ca-ai-platform-dev"
+tenant_id               = "REPLACE_WITH_TENANT_ID"
+subscription_id         = "REPLACE_WITH_SUBSCRIPTION_ID"
+use_oidc                = false
+# Set client_id and use_oidc=true when Terraform runs under GitHub workload identity.
+key_vault_name = "kv-ai-platform-dev-unique"
+tags = {
+  cost_center         = "REPLACE_ME"
+  data_classification = "internal"
+  owner               = "platform-engineering"
+}
+
+ingress_external_enabled = false # Prefer private ingress; set true only with approved edge/WAF design.

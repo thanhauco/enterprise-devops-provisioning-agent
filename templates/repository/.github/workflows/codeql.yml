@@ -1,5 +1,4 @@
 name: CodeQL
-
 on:
   push:
     branches: [main, develop]
@@ -7,12 +6,10 @@ on:
     branches: [main, develop]
   schedule:
     - cron: "23 4 * * 1"
-
 permissions:
   contents: read
   security-events: write
   actions: read
-
 jobs:
   analyze:
     name: Analyze
@@ -22,7 +19,7 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: github/codeql-action/init@v3
         with:
           languages: python

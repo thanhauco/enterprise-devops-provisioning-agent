@@ -1,51 +1,192 @@
-name: deploy
-
+name: promote-immutable-artifact
 on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Target environment
+        description: Highest environment to promote into; lower stages run first
         required: true
         type: choice
         options: [dev, qa, staging, production]
       image_digest:
-        description: Immutable image digest to promote (sha256:...)
+        description: Immutable sha256 digest produced by build-and-publish
         required: true
         type: string
-
 permissions:
   contents: read
+  attestations: read
+  packages: read
+concurrency:
+  group: promote-${{ inputs.image_digest }}
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  deploy-dev:
+    if: ${{ inputs.environment == 'dev' || inputs.environment == 'qa' || inputs.environment == 'staging' || inputs.environment == 'production' }}
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: dev
     permissions:
       contents: read
       id-token: write
+      attestations: read
+      packages: read
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate immutable digest
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate digest
         env:
-          IMAGE_DIGEST: ${{ inputs.image_digest }}
-        run: |
-          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo "Expected sha256 digest"; exit 1;
-          }
-      - name: Azure login using OIDC
-        uses: azure/login@v2
+          IMAGE_DIGEST: "${{ inputs.image_digest }}"
+        run: '[[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.IMAGE_NAME }}@${{ inputs.image_digest }}
+        run: gh attestation verify "oci://$IMAGE" --owner "$GITHUB_REPOSITORY_OWNER"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Deploy adapter
+      - name: Deploy DEV
         env:
-          TARGET_ENVIRONMENT: ${{ inputs.environment }}
-          IMAGE_DIGEST: ${{ inputs.image_digest }}
-        run: |
-          echo "Authenticated to Azure. Implement infra/deploy.sh for the selected runtime."
-          test -x infra/deploy.sh || {
-            echo "::error::infra/deploy.sh is not implemented; deployment target is not configured."
-            exit 1
-          }
-          ./infra/deploy.sh "$TARGET_ENVIRONMENT" "$IMAGE_DIGEST"
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_TARGET: ${{ vars.DEPLOYMENT_TARGET }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          APP_SERVICE_NAME: ${{ vars.APP_SERVICE_NAME }}
+          AKS_CLUSTER: ${{ vars.AKS_CLUSTER }}
+          AKS_NAMESPACE: ${{ vars.AKS_NAMESPACE }}
+          AKS_DEPLOYMENT: ${{ vars.AKS_DEPLOYMENT }}
+          AKS_CONTAINER: ${{ vars.AKS_CONTAINER }}
+          AZURE_ML_ENDPOINT: ${{ vars.AZURE_ML_ENDPOINT }}
+          AZURE_ML_DEPLOYMENT: ${{ vars.AZURE_ML_DEPLOYMENT }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL }}
+        run: ./infra/deploy.sh dev "$ACR_LOGIN_SERVER/$IMAGE_NAME@${{ inputs.image_digest }}"
+
+  deploy-qa:
+    needs: deploy-dev
+    if: ${{ inputs.environment == 'qa' || inputs.environment == 'staging' || inputs.environment == 'production' }}
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate digest
+        env:
+          IMAGE_DIGEST: "${{ inputs.image_digest }}"
+        run: '[[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.IMAGE_NAME }}@${{ inputs.image_digest }}
+        run: gh attestation verify "oci://$IMAGE" --owner "$GITHUB_REPOSITORY_OWNER"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy QA
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_TARGET: ${{ vars.DEPLOYMENT_TARGET }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          APP_SERVICE_NAME: ${{ vars.APP_SERVICE_NAME }}
+          AKS_CLUSTER: ${{ vars.AKS_CLUSTER }}
+          AKS_NAMESPACE: ${{ vars.AKS_NAMESPACE }}
+          AKS_DEPLOYMENT: ${{ vars.AKS_DEPLOYMENT }}
+          AKS_CONTAINER: ${{ vars.AKS_CONTAINER }}
+          AZURE_ML_ENDPOINT: ${{ vars.AZURE_ML_ENDPOINT }}
+          AZURE_ML_DEPLOYMENT: ${{ vars.AZURE_ML_DEPLOYMENT }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL }}
+        run: ./infra/deploy.sh qa "$ACR_LOGIN_SERVER/$IMAGE_NAME@${{ inputs.image_digest }}"
+
+  deploy-staging:
+    needs: deploy-qa
+    if: ${{ inputs.environment == 'staging' || inputs.environment == 'production' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate digest
+        env:
+          IMAGE_DIGEST: "${{ inputs.image_digest }}"
+        run: '[[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.IMAGE_NAME }}@${{ inputs.image_digest }}
+        run: gh attestation verify "oci://$IMAGE" --owner "$GITHUB_REPOSITORY_OWNER"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy STAGING
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_TARGET: ${{ vars.DEPLOYMENT_TARGET }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          APP_SERVICE_NAME: ${{ vars.APP_SERVICE_NAME }}
+          AKS_CLUSTER: ${{ vars.AKS_CLUSTER }}
+          AKS_NAMESPACE: ${{ vars.AKS_NAMESPACE }}
+          AKS_DEPLOYMENT: ${{ vars.AKS_DEPLOYMENT }}
+          AKS_CONTAINER: ${{ vars.AKS_CONTAINER }}
+          AZURE_ML_ENDPOINT: ${{ vars.AZURE_ML_ENDPOINT }}
+          AZURE_ML_DEPLOYMENT: ${{ vars.AZURE_ML_DEPLOYMENT }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL }}
+        run: ./infra/deploy.sh staging "$ACR_LOGIN_SERVER/$IMAGE_NAME@${{ inputs.image_digest }}"
+
+  deploy-production:
+    needs: deploy-staging
+    if: ${{ inputs.environment == 'production' }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate digest
+        env:
+          IMAGE_DIGEST: "${{ inputs.image_digest }}"
+        run: '[[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.IMAGE_NAME }}@${{ inputs.image_digest }}
+        run: gh attestation verify "oci://$IMAGE" --owner "$GITHUB_REPOSITORY_OWNER"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy PRODUCTION
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_TARGET: ${{ vars.DEPLOYMENT_TARGET }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          APP_SERVICE_NAME: ${{ vars.APP_SERVICE_NAME }}
+          AKS_CLUSTER: ${{ vars.AKS_CLUSTER }}
+          AKS_NAMESPACE: ${{ vars.AKS_NAMESPACE }}
+          AKS_DEPLOYMENT: ${{ vars.AKS_DEPLOYMENT }}
+          AKS_CONTAINER: ${{ vars.AKS_CONTAINER }}
+          AZURE_ML_ENDPOINT: ${{ vars.AZURE_ML_ENDPOINT }}
+          AZURE_ML_DEPLOYMENT: ${{ vars.AZURE_ML_DEPLOYMENT }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL }}
+        run: ./infra/deploy.sh production "$ACR_LOGIN_SERVER/$IMAGE_NAME@${{ inputs.image_digest }}"

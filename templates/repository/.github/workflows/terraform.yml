@@ -1,0 +1,186 @@
+name: terraform-plan-and-apply
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to provision/update
+        required: true
+        type: choice
+        options: [dev, qa, staging, production]
+permissions:
+  contents: read
+concurrency:
+  group: terraform-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan_sha256: ${{ steps.plan_hash.outputs.sha256 }}
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform format check
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.TF_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Generate backend and environment variables
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
+          COST_CENTER: ${{ vars.COST_CENTER }}
+          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
+          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
+        run: |
+          mkdir -p infra/terraform/generated
+          cat > infra/terraform/generated/backend.hcl <<EOF
+          resource_group_name  = "$STATE_RESOURCE_GROUP"
+          storage_account_name = "$STATE_STORAGE_ACCOUNT"
+          container_name       = "$STATE_CONTAINER"
+          key                  = "ai-platform/$ENVIRONMENT.tfstate"
+          use_azuread_auth     = true
+          use_oidc             = true
+          tenant_id            = "$AZURE_TENANT_ID"
+          subscription_id      = "$AZURE_SUBSCRIPTION_ID"
+          client_id            = "$TF_AZURE_CLIENT_ID"
+          EOF
+          CREATE_ACR=false
+          [[ "$ENVIRONMENT" == "dev" ]] && CREATE_ACR=true
+          cat > infra/terraform/generated/environment.auto.tfvars <<EOF
+          resource_group_name = "$AZURE_RESOURCE_GROUP"
+          acr_name = "$ACR_NAME"
+          create_acr = $CREATE_ACR
+          acr_resource_group_name = "$SHARED_ACR_RESOURCE_GROUP"
+          environment = "$ENVIRONMENT"
+          container_app_name = "$CONTAINER_APP_NAME"
+          key_vault_name = "$KEY_VAULT_NAME"
+          tenant_id = "$AZURE_TENANT_ID"
+          subscription_id = "$AZURE_SUBSCRIPTION_ID"
+          client_id = "$TF_AZURE_CLIENT_ID"
+          use_oidc = true
+          ingress_external_enabled = ${INGRESS_EXTERNAL_ENABLED:-false}
+          tags = {
+            cost_center = "$COST_CENTER"
+            data_classification = "$DATA_CLASSIFICATION"
+            owner = "platform-engineering"
+          }
+          EOF
+      - name: Initialize, validate, and plan
+        working-directory: infra/terraform
+        run: |
+          terraform init -input=false -lockfile=readonly -backend-config=generated/backend.hcl
+          terraform validate -no-color
+          terraform plan -input=false -out=tfplan -var-file=generated/environment.auto.tfvars
+          terraform show -no-color tfplan
+      - name: Fingerprint saved plan
+        id: plan_hash
+        working-directory: infra/terraform
+        run: |
+          digest="$(sha256sum tfplan | awk '{print $1}')"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan-${{ inputs.environment }}-${{ github.run_id }}
+          path: infra/terraform/tfplan
+          retention-days: 1
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.TF_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Regenerate backend config
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
+          COST_CENTER: ${{ vars.COST_CENTER }}
+          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
+          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
+        run: |
+          mkdir -p infra/terraform/generated
+          cat > infra/terraform/generated/backend.hcl <<EOF
+          resource_group_name  = "$STATE_RESOURCE_GROUP"
+          storage_account_name = "$STATE_STORAGE_ACCOUNT"
+          container_name       = "$STATE_CONTAINER"
+          key                  = "ai-platform/$ENVIRONMENT.tfstate"
+          use_azuread_auth     = true
+          use_oidc             = true
+          tenant_id            = "$AZURE_TENANT_ID"
+          subscription_id      = "$AZURE_SUBSCRIPTION_ID"
+          client_id            = "$TF_AZURE_CLIENT_ID"
+          EOF
+          CREATE_ACR=false
+          [[ "$ENVIRONMENT" == "dev" ]] && CREATE_ACR=true
+          cat > infra/terraform/generated/environment.auto.tfvars <<EOF
+          resource_group_name = "$AZURE_RESOURCE_GROUP"
+          acr_name = "$ACR_NAME"
+          create_acr = $CREATE_ACR
+          acr_resource_group_name = "$SHARED_ACR_RESOURCE_GROUP"
+          environment = "$ENVIRONMENT"
+          container_app_name = "$CONTAINER_APP_NAME"
+          key_vault_name = "$KEY_VAULT_NAME"
+          tenant_id = "$AZURE_TENANT_ID"
+          subscription_id = "$AZURE_SUBSCRIPTION_ID"
+          client_id = "$TF_AZURE_CLIENT_ID"
+          use_oidc = true
+          ingress_external_enabled = ${INGRESS_EXTERNAL_ENABLED:-false}
+          tags = {
+            cost_center = "$COST_CENTER"
+            data_classification = "$DATA_CLASSIFICATION"
+            owner = "platform-engineering"
+          }
+          EOF
+      - uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan-${{ inputs.environment }}-${{ github.run_id }}
+          path: infra/terraform
+      - name: Verify plan and apply
+        working-directory: infra/terraform
+        run: |
+          echo "${{ needs.plan.outputs.plan_sha256 }}  tfplan" | sha256sum -c -
+          terraform init -input=false -lockfile=readonly -backend-config=generated/backend.hcl
+          echo "${{ needs.plan.outputs.plan_sha256 }}  tfplan" | sha256sum -c -
+          terraform apply -input=false -auto-approve tfplan
