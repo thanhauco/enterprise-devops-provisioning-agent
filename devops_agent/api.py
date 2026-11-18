@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_event
 from .config import load_config
-from .deployment import deploy
+from .deployment import deploy, rollback
 from .orchestrator import apply_plan
 from .planner import build_plan
 from .policy import validate_policy
@@ -61,6 +61,11 @@ class DeployRequest(PlanRequest):
     approval_token: str | None = None
 
 
+class RollbackRequest(PlanRequest):
+    environment: str
+    approval_token: str | None = None
+
+
 def require_api_token(authorization: str | None = Header(default=None)) -> None:
     expected = os.getenv("API_BEARER_TOKEN", "")
     if len(expected) < 32:
@@ -75,7 +80,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/plan")
+@app.post("/plan", dependencies=[Depends(require_api_token)])
 def create_plan(request: PlanRequest) -> dict[str, Any]:
     try:
         cfg = load_config(request.config_path)
@@ -86,7 +91,7 @@ def create_plan(request: PlanRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@app.post("/intake")
+@app.post("/intake", dependencies=[Depends(require_api_token)])
 def intake(request: IntakeRequest) -> dict[str, Any]:
     try:
         cfg = load_config(request.config_path)
@@ -118,6 +123,21 @@ def deploy_environment(request: DeployRequest, http_request: Request) -> dict[st
             "correlation_id": http_request.state.correlation_id,
             "environment": request.environment,
             "digest": request.digest,
+        })
+        return result
+    except (OSError, ValueError, PermissionError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/rollback", dependencies=[Depends(require_api_token)])
+def rollback_environment(request: RollbackRequest, http_request: Request) -> dict[str, Any]:
+    try:
+        result = rollback(load_config(request.config_path), request.environment,
+                          approval_token=request.approval_token)
+        record_event("api.rollback", actor="api", details={
+            "correlation_id": http_request.state.correlation_id,
+            "environment": request.environment,
+            "digest": result.get("digest"),
         })
         return result
     except (OSError, ValueError, PermissionError, RuntimeError) as exc:

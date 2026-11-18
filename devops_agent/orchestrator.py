@@ -41,12 +41,19 @@ def _template_files() -> tuple[dict[str, str], set[str]]:
     root = Path(__file__).resolve().parent.parent / "templates" / "repository"
     result: dict[str, str] = {}
     executable: set[str] = set()
+    ignored_parts = {".git", ".venv", "__pycache__", ".terraform", "generated"}
     for path in root.rglob("*"):
-        if path.is_file() and ".git" not in path.parts:
-            relative = path.relative_to(root).as_posix()
+        if not path.is_file() or ignored_parts.intersection(path.parts):
+            continue
+        if path.suffix in {".pyc", ".pyo", ".tfstate", ".tfstate.backup"}:
+            continue
+        relative = path.relative_to(root).as_posix()
+        try:
             result[relative] = path.read_text(encoding="utf-8")
-            if path.stat().st_mode & 0o111:
-                executable.add(relative)
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"Repository scaffold contains a non-UTF-8 file: {relative}") from exc
+        if path.stat().st_mode & 0o111:
+            executable.add(relative)
     return result, executable
 
 

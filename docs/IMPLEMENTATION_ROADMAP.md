@@ -32,12 +32,12 @@
 - [ ] Verify registry attestation behavior and GH CLI verification in the target GitHub Enterprise environment.
 
 ## Phase 4 - Enterprise operations
-- [x] FastAPI API with bearer token on mutation endpoints and correlation IDs.
+- [x] FastAPI API with bearer token on all non-health endpoints, guarded rollback, and correlation IDs.
 - [x] JSONL audit events and optional Azure Blob deployment history.
 - [x] Optional Azure Monitor OpenTelemetry export.
 - [x] Dependabot, CodeQL workflow, dependency audit, Trivy image scan, non-root runtime container.
 - [ ] Integrate enterprise SSO, centralized approval service, SIEM retention, alert routing, incident management, DR and restore exercises.
-- [ ] Pin all third-party actions to reviewed SHAs and enforce an organization action allow-list.
+- [ ] Resolve all remaining action version tags to reviewed full SHAs and enforce an organization action allow-list.
 - [ ] Complete independent threat model, penetration test, and production change approval.
 
 ## Definition of done

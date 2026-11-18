@@ -5,7 +5,7 @@
 - YAML, CLI arguments, requirements text, and LLM output are untrusted inputs.
 - The planner is read-only and fingerprints the action set.
 - Deterministic policy is the only local policy authority; LLM output cannot change it.
-- Mutations require `PROVISIONING_ALLOW_MUTATIONS=true`, explicit CLI confirmation, a valid current plan where applicable, and an operation-bound signed approval token for provisioning/Terraform apply/production.
+- Mutations require `PROVISIONING_ALLOW_MUTATIONS=true`, explicit CLI confirmation, a valid current plan where applicable, and an operation-bound signed approval token for provisioning/Terraform apply/STAGING/PRODUCTION deployment. Every API endpoint except `/health` requires a bearer token.
 - GitHub credentials are read from environment or a private key file and are never serialized into plans.
 - Azure uses GitHub OIDC and environment-specific identities; no client secrets are stored in GitHub Actions.
 

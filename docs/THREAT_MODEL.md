@@ -13,11 +13,11 @@ GitHub repositories and governance, Azure subscriptions/resource groups, Entra a
 | Unauthorized cloud mutation | Explicit mutation flag, short-lived OIDC, environment identities, RBAC scope | Azure role assignment may still be broader than workload needs |
 | Production deployment without review | GitHub environment reviewer gate + operation-bound approval token | HMAC token does not establish approver identity; enforce GitHub/enterprise approval |
 | Mutable image/tag substitution | Digest-only image references and same-digest promotion | Registry/attestation verification must be enabled and validated |
-| Compromised CI action | Core actions SHA-pinned, Dependabot, org allow-list requirement | Trivy and CodeQL action tags must be pinned to reviewed SHAs before strict enterprise rollout |
+| Compromised CI action | Selected core actions SHA-pinned, Dependabot, org allow-list requirement | Some scanner, CodeQL, and Terraform setup references use version tags and must be pinned to reviewed SHAs before strict enterprise rollout |
 | Terraform plan substitution | Saved binary plan hash is checked immediately before apply | State/backend and runner compromise remain critical risks |
 | Audit/deployment history tampering | File mode 0600; optional Azure Blob with identity-based access and ETag concurrency | Local JSONL is not tamper-proof; central immutable retention is required for production |
 | Secret disclosure | No secrets in YAML/plans; OIDC; Key Vault; minimal logs | Operators can still leak tokens through shell history or CI logs |
-| API misuse | Bearer token on mutation endpoints, constant-time comparison, correlation IDs | No built-in SSO, rate limit, network policy, or secret rotation service |
+| API misuse | Bearer token on all non-health endpoints, constant-time comparison, correlation IDs | No built-in SSO, rate limit, network policy, or secret rotation service |
 
 ## Security invariants
 

@@ -242,12 +242,13 @@ uvicorn devops_agent.api:app --host 127.0.0.1 --port 8000
 ```
 
 - `GET /health` - liveness
-- `POST /plan` - dry-run plan and policy errors
-- `POST /intake` - requirements interpretation and plan
+- `POST /plan` - dry-run plan and policy errors (bearer token)
+- `POST /intake` - requirements interpretation and plan (bearer token)
 - `POST /apply` - guarded GitHub provisioning (bearer token + signed approval)
-- `POST /deploy` - guarded digest deployment (bearer token; production signed approval)
+- `POST /deploy` - guarded digest deployment (bearer token; STAGING/PRODUCTION signed approval)
+- `POST /rollback` - guarded rollback to the prior recorded digest (bearer token; environment approval rules still apply)
 
-Do not expose the API publicly without TLS, network restrictions, centralized identity, rate limiting, and secret-manager integration.
+Only `/health` is public; all other endpoints require `Authorization: Bearer <API_BEARER_TOKEN>`. Do not expose the API publicly without TLS, network restrictions, centralized identity, rate limiting, and secret-manager integration.
 
 ## Tests and quality
 
@@ -258,7 +259,7 @@ mypy devops_agent
 pip-audit
 ```
 
-The test suite uses fake cloud adapters; it does not validate a real GitHub organization, Azure subscription, Terraform provider plan, image registry, or runtime. Run a controlled integration test before production.
+The test suite uses fake cloud adapters and validates the Terraform GitHub-variable renderer; it does not validate a real GitHub organization, Azure subscription, Terraform provider plan, image registry, or runtime. Run a controlled integration test before production.
 
 ## Known constraints / production acceptance gates
 
@@ -267,7 +268,7 @@ The test suite uses fake cloud adapters; it does not validate a real GitHub orga
 - The Terraform baseline is for Azure Container Apps. Other deployment adapters expect pre-provisioned App Service, AKS, or Azure ML resources.
 - The included Terraform sample uses a public ingress option only when explicitly enabled in its variables; production ingress should be private behind Front Door/WAF or an approved private network design.
 - The default state backend example is a shared Azure Blob backend with Azure AD auth; create it before Terraform init and restrict each environment's state key.
-- GitHub Actions third-party integrations should be pinned to reviewed full commit SHAs and checked against your organization allow-list. Core actions in the workflows are SHA-pinned; review the remaining security scanner / CodeQL action versions before organization rollout.
+- GitHub Actions references are maintained with Dependabot. Several actions use version tags rather than immutable commit SHAs; organizations with a SHA-only policy must resolve and pin every action to a reviewed full commit SHA before rollout. Enforce an organization action allow-list.
 - Azure ML CLI deployment updates the image field on an existing online deployment; endpoint creation, model registration, scoring contract, and traffic-split validation remain workload-specific.
 - Azure Monitor export is optional and activates only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is present and the Azure optional dependencies are installed.
 - No live deployment is claimed by this repository archive.

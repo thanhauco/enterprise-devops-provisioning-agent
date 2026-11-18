@@ -24,7 +24,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.9.8"
       - name: Terraform format check
@@ -35,7 +35,25 @@ jobs:
           client-id: ${{ vars.TF_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Generate backend and environment variables
+      - name: Render validated Terraform configuration
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
+          COST_CENTER: ${{ vars.COST_CENTER }}
+          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
+          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
+        run: python infra/terraform/scripts/render_github_config.py
+      - name: Initialize, validate, and plan
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
@@ -114,7 +132,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.9.8"
       - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
@@ -122,7 +140,25 @@ jobs:
           client-id: ${{ vars.TF_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Regenerate backend config
+      - name: Render validated Terraform configuration
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
+          COST_CENTER: ${{ vars.COST_CENTER }}
+          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
+          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
+        run: python infra/terraform/scripts/render_github_config.py
+      - uses: actions/download-artifact@v4
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
