@@ -94,10 +94,17 @@ class AzureCLI:
         return self.run(["webapp", "config", "container", "set", "--name", name,
                          "--resource-group", resource_group, "--docker-custom-image-name", image])
 
-    def deploy_azure_ml(self, *, endpoint: str, deployment: str, image: str) -> Any:
-        self.run(["extension", "add", "--name", "ml", "--upgrade", "--yes"], timeout=900)
-        return self.run(["ml", "online-deployment", "update", "--name", deployment,
-                         "--endpoint-name", endpoint, "--set", f"environment.image={image}"])
+    def deploy_azure_ml(self, *, endpoint: str, deployment: str, image: str,
+                        resource_group: str | None = None) -> Any:
+        try:
+            self.run(["extension", "show", "--name", "ml"])
+        except RuntimeError:
+            self.run(["extension", "add", "--name", "ml", "--yes"], timeout=900)
+        args = ["ml", "online-deployment", "update", "--name", deployment,
+                "--endpoint-name", endpoint, "--set", f"environment.image={image}"]
+        if resource_group:
+            args.extend(["--resource-group", resource_group])
+        return self.run(args)
 
     def deploy_aks(self, *, resource_group: str, cluster: str, namespace: str,
                    deployment: str, container: str, image: str) -> Any:

@@ -32,9 +32,9 @@ case "${DEPLOYMENT_TARGET:?Set DEPLOYMENT_TARGET}" in
     ;;
   azure-ml)
     : "${AZURE_ML_ENDPOINT:?Set AZURE_ML_ENDPOINT}" "${AZURE_ML_DEPLOYMENT:?Set AZURE_ML_DEPLOYMENT}"
-    az extension add --name ml --upgrade --yes
+    az extension show --name ml >/dev/null 2>&1 || az extension add --name ml --yes
     az ml online-deployment update --name "$AZURE_ML_DEPLOYMENT" --endpoint-name "$AZURE_ML_ENDPOINT" \
-      --set "environment.image=$IMAGE" --output none
+      --resource-group "$AZURE_RESOURCE_GROUP" --set "environment.image=$IMAGE" --output none
     ;;
   *) echo "Unsupported deployment target: $DEPLOYMENT_TARGET" >&2; exit 2 ;;
 esac

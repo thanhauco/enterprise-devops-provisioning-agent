@@ -4,9 +4,15 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import datetime, timezone
+from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 
 from .adapters.azure_cli import AzureCLI
 from .audit import record_event
@@ -53,8 +59,17 @@ def _append_history(event: dict[str, Any]) -> None:
     if blob is None:
         path = _history_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as stream:
-            stream.write(line)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as stream:
+            if fcntl is not None:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+            try:
+                stream.write(line)
+                stream.flush()
+            finally:
+                if fcntl is not None:
+                    with suppress(OSError):
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
         return
     from azure.core import MatchConditions
     from azure.core.exceptions import ResourceNotFoundError, ResourceModifiedError, ResourceExistsError
@@ -137,13 +152,14 @@ def deploy(config: ProvisioningConfig, environment: str, digest: str, *, approva
             container=azure_env.aks_container or config.deployment.aks_container or "", image=image)
     elif target == "azure-ml":
         endpoint = config.deployment.azure_ml_endpoint
-        deployment = config.deployment.azure_ml_deployment
+        deployment = azure_env.runtime_name or config.deployment.azure_ml_deployment
         if not endpoint or not deployment:
             raise ValueError("Azure ML endpoint and deployment are required")
-        result = cli.deploy_azure_ml(endpoint=endpoint, deployment=deployment, image=image)
+        cli.deploy_azure_ml(endpoint=endpoint, deployment=deployment, image=image,
+                            resource_group=azure_env.resource_group)
     else:
         raise ValueError("Manual deployment target cannot deploy")
-    event = {"timestamp": datetime.now(timezone.utc).isoformat(), "project": config.project.name,
+    event = {"timestamp": datetime.now(UTC).isoformat(), "project": config.project.name,
              "environment": environment, "digest": digest, "image": image, "status": "deployed"}
     _append_history(event)
     record_event("deployment.completed", details={"environment": environment, "digest": digest})
@@ -154,7 +170,13 @@ def rollback(config: ProvisioningConfig, environment: str, *, approval_token: st
              azure: AzureCLI | None = None) -> dict[str, Any]:
     history = [item for item in _history() if item.get("project") == config.project.name
                and item.get("environment") == environment]
-    if len(history) < 2:
+    if not history:
         raise ValueError(f"No previous deployment available for {environment}")
-    previous = history[-2]["digest"]
+    current_digest = history[-1]["digest"]
+    previous = next(
+        (item["digest"] for item in reversed(history[:-1]) if item.get("digest") != current_digest),
+        None,
+    )
+    if not previous:
+        raise ValueError(f"No previous distinct deployment available for {environment}")
     return deploy(config, environment, previous, approval_token=approval_token, azure=azure)
