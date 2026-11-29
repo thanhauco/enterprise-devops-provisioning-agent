@@ -61,31 +61,31 @@ def validate_policy(config: ProvisioningConfig) -> list[str]:
         errors.append("At least one pull request approval is required")
     if "quality" not in config.github.ruleset.required_checks:
         errors.append("Required checks must include the CI quality job")
-    for env in config.github.environments:
-        if env.name in ("staging", "production") and not env.required_reviewers:
-            errors.append(f"{env.name.title()} environment requires at least one reviewer")
-        if env.name in ("staging", "production") and not env.prevent_self_review:
-            errors.append(f"{env.name.title()} must prevent self-review")
-        if any(reviewer.startswith("REPLACE_") for reviewer in env.required_reviewers):
-            errors.append(f"Reviewer placeholders must be replaced for {env.name}")
-        if not env.deployment_branches:
-            errors.append(f"Environment {env.name} must restrict deployment branches")
-        azure_env = config.azure.environments.get(env.name)
+    for gh_env in config.github.environments:
+        if gh_env.name in ("staging", "production") and not gh_env.required_reviewers:
+            errors.append(f"{gh_env.name.title()} environment requires at least one reviewer")
+        if gh_env.name in ("staging", "production") and not gh_env.prevent_self_review:
+            errors.append(f"{gh_env.name.title()} must prevent self-review")
+        if any(reviewer.startswith("REPLACE_") for reviewer in gh_env.required_reviewers):
+            errors.append(f"Reviewer placeholders must be replaced for {gh_env.name}")
+        if not gh_env.deployment_branches:
+            errors.append(f"Environment {gh_env.name} must restrict deployment branches")
+        azure_env = config.azure.environments.get(gh_env.name)
         if azure_env:
             if not azure_env.resource_group or azure_env.resource_group.startswith("REPLACE_"):
-                errors.append(f"Azure resource group for {env.name} is not configured")
+                errors.append(f"Azure resource group for {gh_env.name} is not configured")
             if not azure_env.azure_client_id or azure_env.azure_client_id.startswith("REPLACE_"):
-                errors.append(f"Azure client ID for {env.name} is not configured")
+                errors.append(f"Azure client ID for {gh_env.name} is not configured")
             if not azure_env.azure_app_object_id or azure_env.azure_app_object_id.startswith("REPLACE_"):
-                errors.append(f"Azure app object ID for {env.name} is not configured")
+                errors.append(f"Azure app object ID for {gh_env.name} is not configured")
             if not azure_env.principal_object_id or azure_env.principal_object_id.startswith("REPLACE_"):
-                errors.append(f"Azure service principal object ID for {env.name} is not configured")
+                errors.append(f"Azure service principal object ID for {gh_env.name} is not configured")
             if not azure_env.terraform_client_id or azure_env.terraform_client_id.startswith("REPLACE_"):
-                errors.append(f"Terraform client ID for {env.name} is not configured")
+                errors.append(f"Terraform client ID for {gh_env.name} is not configured")
             if not azure_env.terraform_app_object_id or azure_env.terraform_app_object_id.startswith("REPLACE_"):
-                errors.append(f"Terraform app object ID for {env.name} is not configured")
+                errors.append(f"Terraform app object ID for {gh_env.name} is not configured")
             if not azure_env.terraform_principal_object_id or azure_env.terraform_principal_object_id.startswith("REPLACE_"):
-                errors.append(f"Terraform service principal object ID for {env.name} is not configured")
+                errors.append(f"Terraform service principal object ID for {gh_env.name} is not configured")
     if not config.deployment.container_registry or config.deployment.container_registry.startswith("REPLACE_"):
         errors.append("Azure Container Registry login server is not configured")
     return errors

@@ -1,5 +1,6 @@
-from typing import Literal
 import re
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 EnvironmentName = Literal["dev", "qa", "staging", "production"]

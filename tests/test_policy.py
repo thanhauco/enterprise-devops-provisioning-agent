@@ -1,4 +1,5 @@
 from copy import deepcopy
+
 from devops_agent.policy import validate_policy
 
 

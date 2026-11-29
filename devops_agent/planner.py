@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Any
+
 from .models import ProvisioningConfig
 
 
@@ -39,7 +40,7 @@ def build_plan(config: ProvisioningConfig) -> dict[str, Any]:
                                     separators=(",", ":")).encode()).hexdigest()
     return {
         "schema_version": "2.0", "plan_id": fingerprint,
-        "generated_at": datetime.now(timezone.utc).isoformat(), "mode": "dry-run",
+        "generated_at": datetime.now(UTC).isoformat(), "mode": "dry-run",
         "project": config.project.name,
         "repository": repository,
         "actions": actions, "requires_human_approval": True,

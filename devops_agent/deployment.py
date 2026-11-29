@@ -7,7 +7,7 @@ import re
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 try:
     import fcntl
@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
 
 from .adapters.azure_cli import AzureCLI
 from .audit import record_event
-from .models import ProvisioningConfig
+from .models import EnvironmentName, ProvisioningConfig
 
 DIGEST_RE = re.compile(r"^sha256:[a-f0-9]{64}$")
 ORDER = ["dev", "qa", "staging", "production"]
@@ -72,7 +72,11 @@ def _append_history(event: dict[str, Any]) -> None:
                         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
         return
     from azure.core import MatchConditions
-    from azure.core.exceptions import ResourceNotFoundError, ResourceModifiedError, ResourceExistsError
+    from azure.core.exceptions import (
+        ResourceExistsError,
+        ResourceModifiedError,
+        ResourceNotFoundError,
+    )
     for attempt in range(3):
         try:
             downloader = blob.download_blob()
@@ -129,7 +133,7 @@ def deploy(config: ProvisioningConfig, environment: str, digest: str, *, approva
     cli = azure or AzureCLI()
     if hasattr(cli, "select_subscription"):
         cli.select_subscription(config.azure.subscription_id, config.azure.tenant_id)
-    azure_env = config.azure.environments.get(environment)
+    azure_env = config.azure.environments.get(cast(EnvironmentName, environment))
     if azure_env is None:
         raise ValueError(f"Azure identity/runtime configuration is missing for {environment}")
     image = _image(config, digest)
@@ -138,14 +142,14 @@ def deploy(config: ProvisioningConfig, environment: str, digest: str, *, approva
         name = azure_env.runtime_name or config.deployment.container_app_name
         if not name:
             raise ValueError("Container App name is missing")
-        result = cli.deploy_container_app(name=name, resource_group=azure_env.resource_group, image=image)
+        cli.deploy_container_app(name=name, resource_group=azure_env.resource_group, image=image)
     elif target == "app-service":
         name = azure_env.runtime_name or config.deployment.app_service_name
         if not name:
             raise ValueError("App Service name is missing")
-        result = cli.deploy_app_service(name=name, resource_group=azure_env.resource_group, image=image)
+        cli.deploy_app_service(name=name, resource_group=azure_env.resource_group, image=image)
     elif target == "aks":
-        result = cli.deploy_aks(resource_group=azure_env.resource_group,
+        cli.deploy_aks(resource_group=azure_env.resource_group,
             cluster=azure_env.aks_cluster or config.deployment.aks_cluster or "",
             namespace=azure_env.aks_namespace or config.deployment.aks_namespace,
             deployment=azure_env.aks_deployment or config.deployment.aks_deployment or "",

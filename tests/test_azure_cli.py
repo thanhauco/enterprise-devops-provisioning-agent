@@ -1,4 +1,5 @@
 import pytest
+
 from devops_agent.adapters.azure_cli import AzureCLI
 
 

@@ -12,6 +12,7 @@ def test_plan_fingerprint_is_stable_for_same_configuration(config):
 
 def test_plan_fingerprint_covers_all_configuration_fields(config):
     from copy import deepcopy
+
     from devops_agent.planner import build_plan
     changed = deepcopy(config)
     changed.project.description += " updated"

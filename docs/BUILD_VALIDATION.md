@@ -4,15 +4,14 @@ This record describes local validation of the repository archive. It is not a cl
 
 ## Passed locally
 
-- `python -m pytest -q`: 34 tests passed.
-- `python -m compileall -q devops_agent templates/repository/infra/terraform/scripts`: passed.
-- YAML parsing: all 9 repository YAML/YML files parsed successfully.
-- `python -m devops_agent.cli --help`: CLI command registration/startup passed.
-- Git working tree was committed before archive creation.
+- `.venv/bin/pytest -q`: 40 tests passed.
+- `.venv/bin/ruff check .`: passed.
+- `.venv/bin/mypy devops_agent`: passed (20 source files).
+- `.venv/bin/pip-audit`: passed (no known vulnerabilities found).
+- YAML parsing: all repository YAML/YML workflow files parsed successfully.
 
 ## Not executed / requires external tooling or credentials
 
-- Ruff and mypy: executables were unavailable; installing from PyPI was blocked by network/DNS restrictions.
 - Terraform `fmt`, `init`, `validate`, `plan`, and `apply`: Terraform CLI was unavailable.
 - Azure CLI and live Entra/OIDC/RBAC, ACR, Key Vault, Container Apps, App Service, AKS, and Azure ML integration tests: no tenant credentials/resources were available.
 - GitHub App, repository rulesets, environment protection, GitHub Actions, attestations, and registry operations: no GitHub organization credentials were available.

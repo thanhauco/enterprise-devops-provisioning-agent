@@ -10,12 +10,13 @@ import httpx
 class AzureOpenAIPlanner:
     def __init__(self, *, endpoint: str | None = None, api_key: str | None = None,
                  deployment: str | None = None, api_version: str | None = None) -> None:
-        self.endpoint = (endpoint or os.getenv("AZURE_OPENAI_ENDPOINT", "")).rstrip("/")
-        self.api_key = api_key or os.getenv("AZURE_OPENAI_API_KEY")
-        self.deployment = deployment or os.getenv("AZURE_OPENAI_DEPLOYMENT")
-        self.api_version = api_version or os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
-        if not all((self.endpoint, self.api_key, self.deployment)):
+        self.endpoint = (endpoint or os.getenv("AZURE_OPENAI_ENDPOINT") or "").rstrip("/")
+        resolved_key = api_key or os.getenv("AZURE_OPENAI_API_KEY") or ""
+        self.deployment = deployment or os.getenv("AZURE_OPENAI_DEPLOYMENT") or ""
+        self.api_version = api_version or os.getenv("AZURE_OPENAI_API_VERSION") or "2024-10-21"
+        if not all((self.endpoint, resolved_key, self.deployment)):
             raise RuntimeError("Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, and AZURE_OPENAI_DEPLOYMENT")
+        self.api_key: str = resolved_key
 
     def interpret(self, requirements: str) -> dict[str, Any]:
         if not requirements.strip():

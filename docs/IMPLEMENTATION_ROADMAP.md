@@ -36,8 +36,9 @@
 - [x] JSONL audit events and optional Azure Blob deployment history.
 - [x] Optional Azure Monitor OpenTelemetry export.
 - [x] Dependabot, CodeQL workflow, dependency audit, Trivy image scan, non-root runtime container.
+- [x] Pin workflow GitHub Actions to full commit SHAs and enforce `ruff`, `mypy`, `pytest`, and `pip-audit` in CI.
 - [ ] Integrate enterprise SSO, centralized approval service, SIEM retention, alert routing, incident management, DR and restore exercises.
-- [ ] Resolve all remaining action version tags to reviewed full SHAs and enforce an organization action allow-list.
+- [ ] Enforce an organization-level GitHub Actions allow-list and verify SHA-pinned actions in the target environment.
 - [ ] Complete independent threat model, penetration test, and production change approval.
 
 ## Definition of done

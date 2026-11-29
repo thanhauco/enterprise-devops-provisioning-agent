@@ -1,6 +1,6 @@
 import os
 import time
-from typing import Any
+from typing import Any, Self, cast
 
 import httpx
 
@@ -13,7 +13,7 @@ class GitHubClient:
         token = token or self._installation_token_from_env() or os.getenv("GITHUB_TOKEN")
         if not token:
             raise RuntimeError("GITHUB_TOKEN is required for GitHub operations")
-        self.base_url = (base_url or os.getenv("GITHUB_API_URL", "https://api.github.com")).rstrip("/")
+        self.base_url = (base_url or os.getenv("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
         self.client = httpx.Client(
             base_url=self.base_url,
             headers={
@@ -28,7 +28,7 @@ class GitHubClient:
     def close(self) -> None:
         self.client.close()
 
-    def __enter__(self) -> "GitHubClient":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -53,13 +53,13 @@ class GitHubClient:
             raise RuntimeError("GitHub App private key could not be loaded")
         now = int(time.time())
         assertion = jwt.encode({"iat": now - 30, "exp": now + 540, "iss": app_id}, private_key, algorithm="RS256")
-        base = os.getenv("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+        base = (os.getenv("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
         response = httpx.post(f"{base}/app/installations/{installation_id}/access_tokens",
                               headers={"Authorization": f"Bearer {assertion}",
                                        "Accept": "application/vnd.github+json",
                                        "X-GitHub-Api-Version": "2022-11-28"}, timeout=30)
         response.raise_for_status()
-        return response.json()["token"]
+        return str(response.json()["token"])
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         response = self.client.request(method, path, **kwargs)
@@ -74,20 +74,20 @@ class GitHubClient:
         path = f"/orgs/{owner}/repos" if is_organization else "/user/repos"
         existing = self.client.get(f"/repos/{owner}/{name}")
         if existing.status_code == 200:
-            return self.request(
+            return cast(dict[str, Any], self.request(
                 "PATCH", f"/repos/{owner}/{name}",
                 json={"description": description, "private": visibility == "private",
                       "visibility": visibility, "delete_branch_on_merge": True,
                       "has_issues": True, "has_projects": False, "has_wiki": False},
-            )
+            ))
         if existing.status_code != 404:
             existing.raise_for_status()
-        return self.request(
+        return cast(dict[str, Any], self.request(
             "POST", path,
             json={"name": name, "description": description, "private": visibility == "private",
                   "visibility": visibility, "auto_init": True, "delete_branch_on_merge": True,
                   "has_issues": True, "has_projects": False, "has_wiki": False},
-        )
+        ))
 
     def _resolve_reviewer(self, owner: str, reviewer: str) -> dict[str, Any]:
         kind, _, slug = reviewer.partition(":")
@@ -117,17 +117,17 @@ class GitHubClient:
             for pattern in deployment_branches:
                 if pattern not in existing_names:
                     self.request("POST", policies_path, json={"name": pattern, "type": "branch"})
-        return result
+        return cast(dict[str, Any], result)
 
     def set_default_branch(self, owner: str, repo: str, branch: str) -> dict[str, Any]:
-        return self.request("PATCH", f"/repos/{owner}/{repo}", json={"default_branch": branch})
+        return cast(dict[str, Any], self.request("PATCH", f"/repos/{owner}/{repo}", json={"default_branch": branch}))
 
     def create_ruleset(self, owner: str, repo: str, ruleset: dict[str, Any]) -> dict[str, Any]:
         existing = self.request("GET", f"/repos/{owner}/{repo}/rulesets")
         match = next((item for item in existing if item.get("name") == ruleset.get("name")), None)
         if match:
-            return self.request("PUT", f"/repos/{owner}/{repo}/rulesets/{match['id']}", json=ruleset)
-        return self.request("POST", f"/repos/{owner}/{repo}/rulesets", json=ruleset)
+            return cast(dict[str, Any], self.request("PUT", f"/repos/{owner}/{repo}/rulesets/{match['id']}", json=ruleset))
+        return cast(dict[str, Any], self.request("POST", f"/repos/{owner}/{repo}/rulesets", json=ruleset))
 
     def commit_scaffold(self, owner: str, repo: str, branch: str, files: dict[str, str],
                         message: str = "chore: initialize enterprise repository scaffold",
@@ -153,5 +153,5 @@ class GitHubClient:
                             json={"base_tree": parent["tree"]["sha"], "tree": entries})
         commit = self.request("POST", f"/repos/{owner}/{repo}/git/commits",
                               json={"message": message, "tree": tree["sha"], "parents": [parent_sha]})
-        return self.request("PATCH", f"/repos/{owner}/{repo}/git/refs/heads/{branch}",
-                            json={"sha": commit["sha"], "force": False})
+        return cast(dict[str, Any], self.request("PATCH", f"/repos/{owner}/{repo}/git/refs/heads/{branch}",
+                                                 json={"sha": commit["sha"], "force": False}))

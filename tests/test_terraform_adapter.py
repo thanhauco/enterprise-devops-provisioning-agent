@@ -1,6 +1,8 @@
 import hashlib
 import subprocess
+
 import pytest
+
 from devops_agent.adapters.terraform import TerraformAdapter
 
 

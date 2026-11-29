@@ -1,7 +1,8 @@
 """LangGraph-based intake graph. LLM is an advisory parser; policy remains deterministic."""
 from __future__ import annotations
 
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
+
 from .models import ProvisioningConfig
 from .planner import build_plan
 from .policy import validate_policy
@@ -37,15 +38,15 @@ def run_intake(config: ProvisioningConfig, requirements: str, *, use_llm: bool =
         from langgraph.graph import END, START, StateGraph
         graph = StateGraph(IntakeState)
         graph.add_node("interpret", interpret)
-        graph.add_node("policy", validate)
-        graph.add_node("plan", plan)
+        graph.add_node("policy", validate)  # type: ignore[arg-type]
+        graph.add_node("plan", plan)  # type: ignore[arg-type]
         graph.add_node("finish", finish)
         graph.add_edge(START, "interpret")
         graph.add_edge("interpret", "policy")
         graph.add_edge("policy", "plan")
         graph.add_edge("plan", "finish")
         graph.add_edge("finish", END)
-        return graph.compile().invoke({"requirements": requirements})
+        return cast(IntakeState, graph.compile().invoke({"requirements": requirements}))
     except ImportError:
         state: IntakeState = {"requirements": requirements}
         for node in (interpret, validate, plan, finish):

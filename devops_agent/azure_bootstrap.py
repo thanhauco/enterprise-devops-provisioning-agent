@@ -50,6 +50,7 @@ def bootstrap_oidc(config: ProvisioningConfig, *, owner: str, repository: str,
         if not deployment_role:
             raise ValueError("Select a deployment target before assigning Azure roles")
         scope = f"/subscriptions/{config.azure.subscription_id}/resourceGroups/{env.resource_group}"
+        runtime_role: dict[str, Any] | list[dict[str, Any]]
         if config.deployment.target == "aks":
             cluster_name = env.aks_cluster or config.deployment.aks_cluster
             if not cluster_name:

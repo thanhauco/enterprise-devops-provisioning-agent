@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any, cast
 
 
 class AzureCLI:
@@ -41,11 +42,11 @@ class AzureCLI:
         args = ["group", "create", "--name", name, "--location", location]
         if tags:
             args.extend(["--tags", *[f"{key}={value}" for key, value in tags.items()]])
-        return self.run(args)
+        return cast(dict[str, Any], self.run(args))
 
     def select_subscription(self, subscription_id: str, tenant_id: str | None = None) -> dict[str, Any]:
         self.run(["account", "set", "--subscription", subscription_id], json_output=False)
-        account = self.run(["account", "show"])
+        account = cast(dict[str, Any], self.run(["account", "show"]))
         if account.get("id") != subscription_id:
             raise RuntimeError("Azure CLI is not using the configured subscription")
         if tenant_id and account.get("tenantId") != tenant_id:
@@ -55,12 +56,12 @@ class AzureCLI:
     def aks_resource_id(self, resource_group: str, cluster_name: str) -> str:
         result = self.run(["aks", "show", "--resource-group", resource_group, "--name", cluster_name,
                            "--query", "id", "--output", "tsv"], json_output=False)
-        return result.strip()
+        return str(result).strip()
 
     def acr_resource_id(self, registry_name: str) -> str:
         result = self.run(["acr", "show", "--name", registry_name, "--query", "id", "--output", "tsv"],
                           json_output=False)
-        return result.strip()
+        return str(result).strip()
 
     def ensure_federated_credential(self, *, app_object_id: str, name: str, issuer: str,
                                     subject: str, audience: str = "api://AzureADTokenExchange") -> dict[str, Any]:
@@ -73,18 +74,18 @@ class AzureCLI:
                     and actual_audiences == expected_audiences):
                 return {"status": "exists", "name": name}
             raise RuntimeError(f"Federated credential {name} exists with different issuer/subject/audience; reconcile manually")
-        return self.run(["ad", "app", "federated-credential", "create", "--id", app_object_id,
-                         "--parameters", json.dumps({"name": name, "issuer": issuer,
-                         "subject": subject, "audiences": [audience]})])
+        return cast(dict[str, Any], self.run(["ad", "app", "federated-credential", "create", "--id", app_object_id,
+                                              "--parameters", json.dumps({"name": name, "issuer": issuer,
+                                              "subject": subject, "audiences": [audience]})]))
 
     def ensure_role_assignment(self, *, principal_id: str, role: str, scope: str) -> dict[str, Any]:
         existing = self.run(["role", "assignment", "list", "--assignee-object-id", principal_id,
                              "--scope", scope])
         if any(item.get("roleDefinitionName", "").lower() == role.lower() for item in existing):
             return {"status": "exists", "role": role, "scope": scope}
-        return self.run(["role", "assignment", "create", "--assignee-object-id", principal_id,
-                         "--assignee-principal-type", "ServicePrincipal", "--role", role,
-                         "--scope", scope])
+        return cast(dict[str, Any], self.run(["role", "assignment", "create", "--assignee-object-id", principal_id,
+                                              "--assignee-principal-type", "ServicePrincipal", "--role", role,
+                                              "--scope", scope]))
 
     def deploy_container_app(self, *, name: str, resource_group: str, image: str) -> Any:
         return self.run(["containerapp", "update", "--name", name, "--resource-group", resource_group,
