@@ -82,6 +82,7 @@ def test_apply_provisions_github_governance_after_signed_approval(config, tmp_pa
         env.terraform_principal_object_id = "terraform-principal-object-id"
     monkeypatch.setenv("PROVISIONING_ALLOW_MUTATIONS", "true")
     monkeypatch.setenv("APPROVAL_HMAC_SECRET", "z" * 48)
+    monkeypatch.setenv("APPROVAL_USED_TOKENS_PATH", str(tmp_path / "used_approvals.jsonl"))
     monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit.jsonl"))
     plan = build_plan(config)
     plan_path = tmp_path / "plan.json"

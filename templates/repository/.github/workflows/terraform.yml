@@ -24,7 +24,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "1.9.8"
       - name: Terraform format check
@@ -54,57 +54,6 @@ jobs:
           INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
         run: python infra/terraform/scripts/render_github_config.py
       - name: Initialize, validate, and plan
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
-          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
-          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          ACR_NAME: ${{ vars.ACR_NAME }}
-          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
-          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
-          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
-          COST_CENTER: ${{ vars.COST_CENTER }}
-          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
-          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
-        run: |
-          mkdir -p infra/terraform/generated
-          cat > infra/terraform/generated/backend.hcl <<EOF
-          resource_group_name  = "$STATE_RESOURCE_GROUP"
-          storage_account_name = "$STATE_STORAGE_ACCOUNT"
-          container_name       = "$STATE_CONTAINER"
-          key                  = "ai-platform/$ENVIRONMENT.tfstate"
-          use_azuread_auth     = true
-          use_oidc             = true
-          tenant_id            = "$AZURE_TENANT_ID"
-          subscription_id      = "$AZURE_SUBSCRIPTION_ID"
-          client_id            = "$TF_AZURE_CLIENT_ID"
-          EOF
-          CREATE_ACR=false
-          [[ "$ENVIRONMENT" == "dev" ]] && CREATE_ACR=true
-          cat > infra/terraform/generated/environment.auto.tfvars <<EOF
-          resource_group_name = "$AZURE_RESOURCE_GROUP"
-          acr_name = "$ACR_NAME"
-          create_acr = $CREATE_ACR
-          acr_resource_group_name = "$SHARED_ACR_RESOURCE_GROUP"
-          environment = "$ENVIRONMENT"
-          container_app_name = "$CONTAINER_APP_NAME"
-          key_vault_name = "$KEY_VAULT_NAME"
-          tenant_id = "$AZURE_TENANT_ID"
-          subscription_id = "$AZURE_SUBSCRIPTION_ID"
-          client_id = "$TF_AZURE_CLIENT_ID"
-          use_oidc = true
-          ingress_external_enabled = ${INGRESS_EXTERNAL_ENABLED:-false}
-          tags = {
-            cost_center = "$COST_CENTER"
-            data_classification = "$DATA_CLASSIFICATION"
-            owner = "platform-engineering"
-          }
-          EOF
-      - name: Initialize, validate, and plan
         working-directory: infra/terraform
         run: |
           terraform init -input=false -lockfile=readonly -backend-config=generated/backend.hcl
@@ -117,7 +66,7 @@ jobs:
         run: |
           digest="$(sha256sum tfplan | awk '{print $1}')"
           echo "sha256=$digest" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: terraform-plan-${{ inputs.environment }}-${{ github.run_id }}
           path: infra/terraform/tfplan
@@ -132,7 +81,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "1.9.8"
       - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
@@ -158,58 +107,7 @@ jobs:
           DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
           INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
         run: python infra/terraform/scripts/render_github_config.py
-      - uses: actions/download-artifact@v4
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
-          STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
-          STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          TF_AZURE_CLIENT_ID: ${{ vars.TF_AZURE_CLIENT_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          ACR_NAME: ${{ vars.ACR_NAME }}
-          SHARED_ACR_RESOURCE_GROUP: ${{ vars.SHARED_ACR_RESOURCE_GROUP }}
-          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
-          KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
-          COST_CENTER: ${{ vars.COST_CENTER }}
-          DATA_CLASSIFICATION: ${{ vars.DATA_CLASSIFICATION }}
-          INGRESS_EXTERNAL_ENABLED: ${{ vars.INGRESS_EXTERNAL_ENABLED }}
-        run: |
-          mkdir -p infra/terraform/generated
-          cat > infra/terraform/generated/backend.hcl <<EOF
-          resource_group_name  = "$STATE_RESOURCE_GROUP"
-          storage_account_name = "$STATE_STORAGE_ACCOUNT"
-          container_name       = "$STATE_CONTAINER"
-          key                  = "ai-platform/$ENVIRONMENT.tfstate"
-          use_azuread_auth     = true
-          use_oidc             = true
-          tenant_id            = "$AZURE_TENANT_ID"
-          subscription_id      = "$AZURE_SUBSCRIPTION_ID"
-          client_id            = "$TF_AZURE_CLIENT_ID"
-          EOF
-          CREATE_ACR=false
-          [[ "$ENVIRONMENT" == "dev" ]] && CREATE_ACR=true
-          cat > infra/terraform/generated/environment.auto.tfvars <<EOF
-          resource_group_name = "$AZURE_RESOURCE_GROUP"
-          acr_name = "$ACR_NAME"
-          create_acr = $CREATE_ACR
-          acr_resource_group_name = "$SHARED_ACR_RESOURCE_GROUP"
-          environment = "$ENVIRONMENT"
-          container_app_name = "$CONTAINER_APP_NAME"
-          key_vault_name = "$KEY_VAULT_NAME"
-          tenant_id = "$AZURE_TENANT_ID"
-          subscription_id = "$AZURE_SUBSCRIPTION_ID"
-          client_id = "$TF_AZURE_CLIENT_ID"
-          use_oidc = true
-          ingress_external_enabled = ${INGRESS_EXTERNAL_ENABLED:-false}
-          tags = {
-            cost_center = "$COST_CENTER"
-            data_classification = "$DATA_CLASSIFICATION"
-            owner = "platform-engineering"
-          }
-          EOF
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: terraform-plan-${{ inputs.environment }}-${{ github.run_id }}
           path: infra/terraform

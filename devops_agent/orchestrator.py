@@ -41,7 +41,10 @@ def _template_files() -> tuple[dict[str, str], set[str]]:
     root = Path(__file__).resolve().parent.parent / "templates" / "repository"
     result: dict[str, str] = {}
     executable: set[str] = set()
-    ignored_parts = {".git", ".venv", "__pycache__", ".terraform", "generated"}
+    ignored_parts = {
+        ".git", ".venv", "__pycache__", ".terraform",
+        ".ruff_cache", ".pytest_cache", ".mypy_cache", "generated",
+    }
     for path in root.rglob("*"):
         if not path.is_file() or ignored_parts.intersection(path.parts):
             continue

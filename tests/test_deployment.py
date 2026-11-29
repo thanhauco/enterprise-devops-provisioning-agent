@@ -23,6 +23,7 @@ def test_digest_is_promoted_in_order_and_production_is_approved(config, tmp_path
     monkeypatch.setenv("PROVISIONING_ALLOW_MUTATIONS", "true")
     monkeypatch.setenv("DEPLOYMENT_HISTORY_PATH", str(tmp_path / "history.jsonl"))
     monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setenv("APPROVAL_USED_TOKENS_PATH", str(tmp_path / "used_approvals.jsonl"))
     monkeypatch.setenv("APPROVAL_HMAC_SECRET", "a" * 48)
     config.deployment.target = "container-apps"
     config.deployment.container_registry = "example.azurecr.io"
